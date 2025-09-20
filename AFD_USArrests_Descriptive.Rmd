@@ -1,0 +1,145 @@
+---
+title: "Nom:DIALLO 
+        Prénom: Abdoul Salam
+        Spécialité: IIA"
+author: "Abdoul Salam DIALLO,"
+date: "2025-08-08"
+output:
+  word_document: default
+  html_document: default
+  pdf_document: default
+---
+
+### Partie
+
+```{r}
+# 1. Chargement des packages nécessaires
+#if (!require(MVN))       install.packages("MVN");      
+library(MVN)      # pour les tests multivariés
+#if (!require(biotools))  install.packages("biotools"); 
+library(biotools) # pour le test de Box
+#if (!require(candisc))   install.packages("candisc");  
+library(candisc)  # pour l’analyse canonique
+
+```
+
+# 1. Charger les données 
+
+```{r}
+# 2. Préparation des données
+data("USArrests")
+# Prétraiter les données si nécessaires
+head(USArrests, 6)
+
+```
+
+# 2. Creation de la variable groupe
+
+```{r}
+var <- function(data, Murder){
+  j<-1
+  for  (i in data$Murder){
+    if(i <= 4.0){
+      data$Groupe[j] <- "Faible"
+      j <- j+1
+    }else if (i <= 10){
+      data$Groupe[j] <- "Moyenne"
+      j <- j+1
+    }else{
+      data$Groupe[j] <- "Elevée"
+      j <- j+1
+    }
+    
+  }
+  return(data)
+}
+  
+USArrests <- var(USArrests,Murder)
+head(USArrests, 6)
+```
+
+# 3. Processus de realisation de l'AFD
+
+# Analyse des valeurs manquantes
+
+```{r}
+# Fonction pour calculer la proportion de valeurs manquantes par variable
+proportion_valeurs_manquantes <- function(data) {
+    # Calcul du nombre de valeurs manquantes par colonne
+  nb_valeurs_manquantes <- sapply(data, function(x) sum(is.na(x)))
+
+  # Calcul de la proportion de valeurs manquantes(fréquence)
+  proportion_manquantes <- nb_valeurs_manquantes / nrow(data)
+
+  # Création d'un dataframe pour le résultat
+  resultat <- data.frame(Nombre = nb_valeurs_manquantes, Proportion = proportion_manquantes)
+
+  return(resultat)
+}
+
+# Utilisation de la fonction avec votre base de données
+resultat <- proportion_valeurs_manquantes(USArrests)
+
+# Affichage du résultat
+resultat
+```
+
+```{r}
+# Classification
+X <- USArrests[, 1:4]
+x
+grp <- USArrests$Groupe
+grp
+```
+
+```{r}
+# 3. Validation des hypothèses (pré‑requis descriptifs)
+
+## 3.1 Normalité univariée par variable et par groupe (Shapiro–Wilk)
+
+print("Test de Shapiro:")
+shapiro_p <- by(
+  USArrests[,1:4], USArrests$Groupe,
+  function(df) sapply(df, function(col) shapiro.test(col)$p.value)
+)
+print(shapiro_p)  # p > 0.05 → normalité non rejetée pour la variable
+
+cat("\n")
+
+## 3.2 Homogénéité des matrices de covariance (Box’s M)
+print("Test de Box'M")
+boxm_res <- boxM(X, grp)
+print(boxm_res)   # p > 0.05 → matrices homogènes
+
+```
+
+```{r}
+# 4. Test global de l’effet de Species (MANOVA descriptif)
+manova_mod <- manova(cbind(Murder, Assault, UrbanPop, Rape) ~ Groupe,
+                     data = USArrests)
+# On regarde plusieurs tests pour la robustesse
+print("Résultat avec avec le Test de Wilks")
+summary(manova_mod, test = "Wilks")   # Wilks’ Lambda à utiliser si la normalité et l'homogénité sont vérifiées
+
+cat("\n")
+
+print("Résultat avec le Test de Pillai")
+summary(manova_mod, test = "Pillai")  # Trace de Pillai (plus robuste) à utiliser si la normalité et l'homogénité ne sont pas vérifiées ou que l'une d'entre elles n'est pas vérifiée
+
+```
+
+```{r}
+# 5. Extraction des fonctions discriminantes (axes canoniques)
+## 5.1 Analyse canonique via candisc
+can_mod <- candisc(manova_mod)
+
+## 5.2. Résumer 
+summary(can_mod)
+```
+
+```{r}
+# 6. Visualisation descriptive
+## Nuage des individus et barycentres sur les deux premières fonctions
+plot(can_mod)  
+
+```
